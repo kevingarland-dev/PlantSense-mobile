@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "PlantSense.AI",
+    "slug": "plantSense.AI",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/plantsense-logo.png",
+    "scheme": "tflitetest",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/images/plantsense-logo.png",
+        "backgroundImage": "./assets/images/plantsense-logo.png",
+        "monochromeImage": "./assets/images/plantsense-logo.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.tflite_test"
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-dev-client",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff",
+          "dark": {
+            "backgroundColor": "#000000"
+          }
+        }
+      ],
+      "expo-asset"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "559d711a-d54f-48e8-be49-0adfc390c58b"
+      }
+    }
+  }
+}

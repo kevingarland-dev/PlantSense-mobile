@@ -1,0 +1,21 @@
+// Plant disease class names extracted from classes.txt
+export const CLASS_NAMES = [
+  "Corn Cercospora leaf spot Gray leaf spot",
+  "Corn Common rust",
+  "Corn (maize) Northern Leaf Blight",
+  "Corn (maize) healthy",
+  "Potato Early blight",
+  "Potato Late_blight",
+  "Potato healthy",
+  "Tomato Bacterial spot",
+  "Tomato Early blight",
+  "Tomato Late blight",
+  "Tomato Leaf Mold",
+  "Tomato Septoria leaf spot",
+  "Tomato Spider mites Two-spotted spider mite",
+  "Tomato Target Spot",
+  "Tomato Yellow Leaf Curl Virus",
+  "Tomato mosaic virus",
+  "Tomato healthy",
+];
+
