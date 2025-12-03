@@ -1,6 +1,5 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -9,10 +8,10 @@ export default function WelcomeScreen() {
     <View style={styles.container}>
       {/* Logo */}
       <View style={styles.logoContainer}>
-        <View style={styles.logo}>
-          <Ionicons name="leaf" size={50} color="#4CAF50" />
-          <Text style={styles.logoText}>PlantSense.AI</Text>
-        </View>
+        <Image
+          source={require("../assets/images/plantsense-logo.png")}
+          style={styles.logoImage}
+        />
       </View>
 
       {/* Main Heading */}
@@ -46,21 +45,10 @@ const styles = StyleSheet.create({
   logoContainer: {
     marginBottom: 40,
   },
-  logo: {
-    width: 120,
-    height: 120,
-    backgroundColor: "#1A1A1A",
-    borderRadius: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  logoText: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontWeight: "600",
-    marginTop: 8,
-    textAlign: "center",
+  logoImage: {
+    width: 140,
+    height: 140,
+    resizeMode: "contain",
   },
   heading: {
     fontSize: 28,

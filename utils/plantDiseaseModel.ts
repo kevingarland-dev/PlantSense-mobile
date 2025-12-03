@@ -21,8 +21,14 @@ export interface Prediction {
  */
 async function initTensorFlow(): Promise<void> {
   await tf.ready();
-  // Set backend (WebGL for better performance)
-  await tf.setBackend('cpu'); // Use CPU for React Native compatibility
+  // Try WebGL for better performance, fallback to CPU
+  try {
+    await tf.setBackend('rn-webgl');
+    console.log('Using WebGL backend for faster inference');
+  } catch (error) {
+    console.warn('WebGL not available, falling back to CPU:', error);
+    await tf.setBackend('cpu');
+  }
 }
 
 /**
@@ -35,7 +41,7 @@ async function preprocessImage(imageUri: string): Promise<tf.Tensor3D> {
     const manipulatedImage = await manipulateAsync(
       imageUri,
       [{ resize: { width: INPUT_SIZE, height: INPUT_SIZE } }],
-      { compress: 1, format: SaveFormat.JPEG }
+      { compress: 0.7, format: SaveFormat.JPEG }
     );
 
     // Read the manipulated image as binary data

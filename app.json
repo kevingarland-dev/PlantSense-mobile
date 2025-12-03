@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "PlantSense.AI",
-    "slug": "plantSense.AI",
+    "slug": "tflite_test",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/plantsense-logo.png",
@@ -49,6 +49,9 @@
     },
     "extra": {
       "router": {},
+      "predictionApiUrl": "https://plantsense.up.railway.app/predict",
+      "voiceTokenUrl": "https://plantsense-voice-token.onrender.com/voice-token",
+      "livekitUrl": "wss://fafa-bk0tle5p.livekit.cloud",
       "eas": {
         "projectId": "559d711a-d54f-48e8-be49-0adfc390c58b"
       }

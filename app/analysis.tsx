@@ -1,17 +1,18 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Alert,
+    Image,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
+import { predictPlantDiseaseOnline } from "../utils/onlinePrediction";
 import { disposeModel, loadModel, predictPlantDisease } from "../utils/plantDiseaseModel";
 
 export default function AnalysisScreen() {
@@ -24,8 +25,8 @@ export default function AnalysisScreen() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isModelReady, setIsModelReady] = useState(false);
   const [modelStatus, setModelStatus] = useState("Model loading...");
-  const [fakeProgress, setFakeProgress] = useState(0);
-  const fakeProgressInterval = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [mode, setMode] = useState<"offline" | "online">("offline");
+  const [topDiseaseName, setTopDiseaseName] = useState<string | null>(null);
 
   // Load model on component mount
   useEffect(() => {
@@ -61,37 +62,8 @@ export default function AnalysisScreen() {
     // Cleanup on unmount
     return () => {
       disposeModel();
-      if (fakeProgressInterval.current) {
-        clearInterval(fakeProgressInterval.current);
-      }
     };
   }, []);
-
-  const startFakeProgress = () => {
-    if (fakeProgressInterval.current) {
-      clearInterval(fakeProgressInterval.current);
-    }
-
-    setFakeProgress(1);
-    fakeProgressInterval.current = setInterval(() => {
-      setFakeProgress((prev) => {
-        if (prev >= 87) {
-          return prev;
-        }
-        const nextValue = prev + Math.random() * 6 + 4;
-        return Math.min(nextValue, 87);
-      });
-    }, 600);
-  };
-
-  const finishFakeProgress = () => {
-    if (fakeProgressInterval.current) {
-      clearInterval(fakeProgressInterval.current);
-      fakeProgressInterval.current = null;
-    }
-    setFakeProgress(100);
-    setTimeout(() => setFakeProgress(0), 600);
-  };
 
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -107,7 +79,7 @@ export default function AnalysisScreen() {
       mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [4, 3],
-      quality: 1,
+      quality: 0.7,
     });
 
     if (!result.canceled && result.assets[0]) {
@@ -129,7 +101,7 @@ export default function AnalysisScreen() {
       mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [4, 3],
-      quality: 1,
+      quality: 0.7,
     });
 
     if (!result.canceled && result.assets[0]) {
@@ -152,48 +124,67 @@ export default function AnalysisScreen() {
     }
 
     setIsAnalyzing(true);
-    startFakeProgress();
     setDescription("Analyzing plant image...");
+    setTopDiseaseName(null);
     setConfidenceLevels([]);
 
     try {
-      const predictions = await predictPlantDisease(selectedImage);
+      const predictions =
+        mode === "online"
+          ? await predictPlantDiseaseOnline(selectedImage)
+          : await predictPlantDisease(selectedImage);
 
       if (predictions && predictions.length > 0) {
         // Sort by confidence (highest first)
-        const sortedPredictions = predictions.sort(
-          (a, b) => b.confidence - a.confidence
-        );
+        const sortedPredictions = predictions
+          .map((prediction) => ({
+            ...prediction,
+            isLowConfidence: prediction.confidence < 70,
+          }))
+          .sort((a, b) => b.confidence - a.confidence);
 
         setConfidenceLevels(sortedPredictions);
 
         // Update description with top prediction
         const topPrediction = sortedPredictions[0];
-        if (topPrediction.confidence > 50) {
+        setTopDiseaseName(topPrediction.disease);
+        if (mode === "online") {
           setDescription(
-            `The plant appears to be: ${topPrediction.disease} (${topPrediction.confidence}% confidence)`
+            `Online analysis complete. ${
+              topPrediction.confidence >= 70
+                ? `Likely: ${topPrediction.disease} (${topPrediction.confidence}%)`
+                : `Possible match: ${topPrediction.disease} (${topPrediction.confidence}%). Confidence is low, please confirm with an expert.`
+            }`
+          );
+        } else if (topPrediction.confidence >= 70) {
+          setDescription(
+            `The plant appears to be: ${topPrediction.disease} (${topPrediction.confidence}% confidence).`
           );
         } else {
           setDescription(
-            `Analysis complete. Top prediction: ${topPrediction.disease} (${topPrediction.confidence}% confidence). Please verify with an expert.`
+            `The top match is ${topPrediction.disease}, but confidence is only ${topPrediction.confidence}%. Please treat this as uncertain and consult an agronomist or local extension officer for confirmation.`
           );
         }
       } else {
         setDescription(
-          "Analysis complete, but no clear predictions were found. Please try with a clearer image."
+          mode === "online"
+            ? "Online service returned no clear predictions. Try another image or switch to offline mode."
+            : "Analysis complete, but no clear predictions were found. Please try with a clearer image."
         );
       }
     } catch (error) {
       console.error("Analysis error:", error);
       Alert.alert(
         "Analysis Error",
-        "Failed to analyze the image. Please try again with a different image."
+        mode === "online"
+          ? "The online service could not analyze the image. Please check your internet connection or try offline mode."
+          : "Failed to analyze the image. Please try again with a different photo."
       );
       setDescription("Error occurred during analysis. Please try again.");
       setConfidenceLevels([]);
+      setTopDiseaseName(null);
     } finally {
       setIsAnalyzing(false);
-      finishFakeProgress();
     }
   };
 
@@ -216,6 +207,49 @@ export default function AnalysisScreen() {
 
         {/* Model Status */}
         <Text style={styles.modelStatusText}>{modelStatus}</Text>
+
+        {/* Mode Toggle */}
+        <View style={styles.modeToggle}>
+          <TouchableOpacity
+            style={[
+              styles.modeButton,
+              mode === "offline" && styles.modeButtonActive,
+            ]}
+            onPress={() => setMode("offline")}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                styles.modeButtonText,
+                mode === "offline" && styles.modeButtonTextActive,
+              ]}
+            >
+              Offline (Device)
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.modeButton,
+              mode === "online" && styles.modeButtonActive,
+            ]}
+            onPress={() => setMode("online")}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                styles.modeButtonText,
+                mode === "online" && styles.modeButtonTextActive,
+              ]}
+            >
+              Online (API)
+            </Text>
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.modeHint}>
+          {mode === "offline"
+            ? "Runs entirely on your device (slower, but works offline)."
+            : "Uploads the image to a prediction API (requires internet, faster)."}
+        </Text>
 
         {/* Upload and Take Photo Buttons */}
         <View style={styles.buttonRow}>
@@ -262,21 +296,25 @@ export default function AnalysisScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Description</Text>
           <Text style={styles.descriptionText}>{description}</Text>
+          {topDiseaseName && (
+            <TouchableOpacity
+              style={styles.linkButton}
+              onPress={() =>
+                router.push({
+                  pathname: "/disease-detail" as any,
+                  params: { disease: topDiseaseName },
+                })
+              }
+            >
+              <Text style={styles.linkButtonText}>View detailed disease description  for  {topDiseaseName}</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
-        {isAnalyzing && fakeProgress > 0 && (
-          <View style={styles.fakeProgressContainer}>
-            <Text style={styles.fakeProgressText}>
-              Processing image... {Math.min(Math.round(fakeProgress), 100)}%
-            </Text>
-            <View style={styles.fakeProgressBar}>
-              <View
-                style={[
-                  styles.fakeProgressFill,
-                  { width: `${Math.min(fakeProgress, 100)}%` },
-                ]}
-              />
-            </View>
+        {isAnalyzing && (
+          <View style={styles.loaderContainer}>
+            <ActivityIndicator size="small" color="#4CAF50" />
+            <Text style={styles.loaderText}>Processing image...</Text>
           </View>
         )}
 
@@ -299,6 +337,11 @@ export default function AnalysisScreen() {
                   <Text style={styles.confidencePercent}>
                     {item.confidence}%
                   </Text>
+                  {index === 0 && item.confidence < 70 && (
+                    <Text style={styles.confidenceUncertain}>
+                      Confidence below 70%. PlantSense is not confident in the prediction. Refer to an expert for confirmation or upload a clearer image.
+                    </Text>
+                  )}
                 </View>
               ))}
             </View>
@@ -308,17 +351,7 @@ export default function AnalysisScreen() {
         </View>
       </View>
 
-      {/* Floating Action Button - Microphone */}
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => {
-          // TODO: Implement voice input
-          Alert.alert("Voice Input", "Voice input feature coming soon!");
-        }}
-        activeOpacity={0.8}
-      >
-        <Ionicons name="mic" size={24} color="#FFFFFF" />
-      </TouchableOpacity>
+      
     </ScrollView>
   );
 }
@@ -408,6 +441,39 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginBottom: 12,
   },
+  modeToggle: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 8,
+  },
+  modeButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: "#C8E6C9",
+    borderRadius: 10,
+    paddingVertical: 10,
+    backgroundColor: "#FFFFFF",
+  },
+  modeButtonActive: {
+    backgroundColor: "#C8E6C9",
+    borderColor: "#4CAF50",
+  },
+  modeButtonText: {
+    textAlign: "center",
+    color: "#4CAF50",
+    fontWeight: "600",
+    fontSize: 13,
+  },
+  modeButtonTextActive: {
+    color: "#1B5E20",
+  },
+  modeHint: {
+    fontSize: 12,
+    color: "#6B6B6B",
+    marginBottom: 12,
+    textAlign: "center",
+  },
   primaryButton: {
     backgroundColor: "#4CAF50",
     paddingVertical: 16,
@@ -443,29 +509,36 @@ const styles = StyleSheet.create({
     color: "#666666",
     lineHeight: 20,
   },
-  fakeProgressContainer: {
-    marginBottom: 16,
+  linkButton: {
+    marginTop: 12,
+    alignSelf: "flex-start",
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: "#E8F5E9",
   },
-  fakeProgressText: {
+  linkButtonText: {
+    color: "#2E7D32",
+    fontWeight: "600",
+  },
+  loaderContainer: {
+    marginBottom: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  loaderText: {
     fontSize: 13,
     color: "#4CAF50",
-    marginBottom: 6,
-  },
-  fakeProgressBar: {
-    height: 8,
-    backgroundColor: "#E0E0E0",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  fakeProgressFill: {
-    height: "100%",
-    backgroundColor: "#4CAF50",
   },
   confidenceContainer: {
     gap: 12,
   },
   confidenceItem: {
     marginBottom: 12,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "#EEEEEE",
   },
   confidenceDisease: {
     fontSize: 14,
@@ -488,6 +561,11 @@ const styles = StyleSheet.create({
   confidencePercent: {
     fontSize: 12,
     color: "#666666",
+  },
+  confidenceUncertain: {
+    fontSize: 12,
+    color: "#FF7043",
+    marginTop: 2,
   },
   emptyText: {
     fontSize: 14,

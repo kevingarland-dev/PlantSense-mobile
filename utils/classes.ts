@@ -1,4 +1,4 @@
-// Plant disease class names extracted from classes.txt
+
 export const CLASS_NAMES = [
   "Corn Cercospora leaf spot Gray leaf spot",
   "Corn Common rust",
