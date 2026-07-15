@@ -1,11 +1,4 @@
-# Quick Start Guide - Build Your App
-
-## The Problem
-You're seeing: "TensorFlow Lite native module is not available"
-
-This happens because you're trying to run the app in **Expo Go**, which doesn't support custom native modules like TensorFlow Lite.
-
-## Solution: Create a Development Build
+Create a Development Build
 
 You have **2 options**:
 
